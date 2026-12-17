@@ -8,57 +8,63 @@ $config = bootstrapApp();
 requireGuest('/pages/dashboard.php');
 
 $flash = consumeFlash();
+$notice = null;
 $oldUsername = consumeOldInput('username');
 $registrationAllowed = isRegistrationAllowed($config);
+
+$appName = (string) $config['app']['name'];
+$pageTitle = 'Registrasi';
+$viewsDir = dirname(__DIR__, 2) . '/src/views/partials';
+
+require $viewsDir . '/layout_head.php';
 ?>
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Registrasi — <?= e($config['app']['name']) ?></title>
-    <link rel="stylesheet" href="<?= e(appPath('/assets/css/app.css')) ?>">
-</head>
-<body>
-    <main class="auth-container">
-        <section class="card">
-            <h1>Buat Akun</h1>
-            <p class="subtitle"><?= e($config['app']['name']) ?></p>
+<main id="main-content" class="auth-main">
+    <section class="card auth-card" aria-labelledby="heading-register">
+        <div class="auth-brand">
+            <span class="brand-mark" aria-hidden="true">✓</span>
+            <span><?= e($appName) ?></span>
+        </div>
 
-            <?php if ($flash !== null): ?>
-                <div class="alert alert-<?= e($flash['type']) ?>" role="alert">
-                    <?= e($flash['message']) ?>
+        <h1 id="heading-register">Buat Akun Baru</h1>
+        <p class="subtitle">Mulai ruang tugas pribadi Anda.</p>
+
+        <?php require $viewsDir . '/flash.php'; ?>
+
+        <?php if (!$registrationAllowed): ?>
+            <div class="alert alert-error" role="alert">
+                <div class="alert-content">
+                    <span class="alert-icon" aria-hidden="true">!</span>
+                    <span>Registrasi akun baru saat ini dinonaktifkan oleh pengelola aplikasi.</span>
                 </div>
-            <?php endif; ?>
+            </div>
+            <p class="auth-footer">
+                <a href="<?= e(appPath('/pages/login.php')) ?>">Kembali ke halaman login</a>
+            </p>
+        <?php else: ?>
+            <form action="<?= e(appPath('/actions/register.php')) ?>" method="POST" data-submit-guard novalidate>
+                <?= csrfField() ?>
 
-            <?php if (!$registrationAllowed): ?>
-                <div class="alert alert-error" role="alert">
-                    Registrasi akun baru saat ini dinonaktifkan oleh pengelola aplikasi.
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input
+                        type="text"
+                        id="username"
+                        name="username"
+                        value="<?= e($oldUsername) ?>"
+                        minlength="3"
+                        maxlength="50"
+                        autocomplete="username"
+                        aria-describedby="reg-username-hint"
+                        required
+                    >
+                    <small id="reg-username-hint" class="hint">
+                        3–50 karakter (huruf, angka, titik, garis bawah, atau tanda hubung).
+                    </small>
                 </div>
-                <p class="auth-footer">
-                    <a href="<?= e(appPath('/pages/login.php')) ?>">Kembali ke halaman login</a>
-                </p>
-            <?php else: ?>
-                <form action="<?= e(appPath('/actions/register.php')) ?>" method="POST" novalidate>
-                    <?= csrfField() ?>
 
-                    <div class="form-group">
-                        <label for="username">Username</label>
-                        <input
-                            type="text"
-                            id="username"
-                            name="username"
-                            value="<?= e($oldUsername) ?>"
-                            minlength="3"
-                            maxlength="50"
-                            autocomplete="username"
-                            required
-                        >
-                        <small class="hint">3–50 karakter (huruf, angka, titik, garis bawah, atau tanda hubung).</small>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="password">Password</label>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <div class="password-field">
                         <input
                             type="password"
                             id="password"
@@ -66,13 +72,23 @@ $registrationAllowed = isRegistrationAllowed($config);
                             minlength="8"
                             maxlength="72"
                             autocomplete="new-password"
+                            aria-describedby="reg-password-hint"
                             required
                         >
-                        <small class="hint">Minimal 8 karakter.</small>
+                        <button
+                            type="button"
+                            class="password-toggle"
+                            data-toggle-password="password"
+                            aria-pressed="false"
+                            aria-label="Tampilkan atau sembunyikan password"
+                        >Lihat</button>
                     </div>
+                    <small id="reg-password-hint" class="hint">Minimal 8 karakter.</small>
+                </div>
 
-                    <div class="form-group">
-                        <label for="password_confirm">Konfirmasi Password</label>
+                <div class="form-group">
+                    <label for="password_confirm">Konfirmasi Password</label>
+                    <div class="password-field">
                         <input
                             type="password"
                             id="password_confirm"
@@ -82,17 +98,26 @@ $registrationAllowed = isRegistrationAllowed($config);
                             autocomplete="new-password"
                             required
                         >
+                        <button
+                            type="button"
+                            class="password-toggle"
+                            data-toggle-password="password_confirm"
+                            aria-pressed="false"
+                            aria-label="Tampilkan atau sembunyikan konfirmasi password"
+                        >Lihat</button>
                     </div>
+                </div>
 
-                    <button type="submit" class="btn btn-primary">Daftar</button>
-                </form>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary btn-full">Daftar Sekarang</button>
+                </div>
+            </form>
 
-                <p class="auth-footer">
-                    Sudah punya akun?
-                    <a href="<?= e(appPath('/pages/login.php')) ?>">Login di sini</a>
-                </p>
-            <?php endif; ?>
-        </section>
-    </main>
-</body>
-</html>
+            <p class="auth-footer">
+                Sudah punya akun?
+                <a href="<?= e(appPath('/pages/login.php')) ?>">Login di sini</a>
+            </p>
+        <?php endif; ?>
+    </section>
+</main>
+<?php require $viewsDir . '/layout_foot.php'; ?>

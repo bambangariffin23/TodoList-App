@@ -8,52 +8,49 @@ $config = bootstrapApp();
 requireGuest('/pages/dashboard.php');
 
 $flash = consumeFlash();
+$notice = (isset($_GET['logged_out']) && $_GET['logged_out'] === '1')
+    ? ['type' => 'success', 'message' => 'Anda telah berhasil logout.']
+    : null;
 $oldUsername = consumeOldInput('username');
 $registrationAllowed = isRegistrationAllowed($config);
-$loggedOutNotice = isset($_GET['logged_out']) && $_GET['logged_out'] === '1';
+
+$appName = (string) $config['app']['name'];
+$pageTitle = 'Login';
+$viewsDir = dirname(__DIR__, 2) . '/src/views/partials';
+
+require $viewsDir . '/layout_head.php';
 ?>
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login — <?= e($config['app']['name']) ?></title>
-    <link rel="stylesheet" href="<?= e(appPath('/assets/css/app.css')) ?>">
-</head>
-<body>
-    <main class="auth-container">
-        <section class="card">
-            <h1>Login</h1>
-            <p class="subtitle"><?= e($config['app']['name']) ?></p>
+<main id="main-content" class="auth-main">
+    <section class="card auth-card" aria-labelledby="heading-login">
+        <div class="auth-brand">
+            <span class="brand-mark" aria-hidden="true">✓</span>
+            <span><?= e($appName) ?></span>
+        </div>
 
-            <?php if ($flash !== null): ?>
-                <div class="alert alert-<?= e($flash['type']) ?>" role="alert">
-                    <?= e($flash['message']) ?>
-                </div>
-            <?php elseif ($loggedOutNotice): ?>
-                <div class="alert alert-success" role="status">
-                    Anda telah berhasil logout.
-                </div>
-            <?php endif; ?>
+        <h1 id="heading-login">Masuk ke Akun</h1>
+        <p class="subtitle">Kelola tugas harian Anda dengan rapi dan aman.</p>
 
-            <form action="<?= e(appPath('/actions/login.php')) ?>" method="POST" novalidate>
-                <?= csrfField() ?>
+        <?php require $viewsDir . '/flash.php'; ?>
 
-                <div class="form-group">
-                    <label for="username">Username</label>
-                    <input
-                        type="text"
-                        id="username"
-                        name="username"
-                        value="<?= e($oldUsername) ?>"
-                        maxlength="50"
-                        autocomplete="username"
-                        required
-                    >
-                </div>
+        <form action="<?= e(appPath('/actions/login.php')) ?>" method="POST" data-submit-guard novalidate>
+            <?= csrfField() ?>
 
-                <div class="form-group">
-                    <label for="password">Password</label>
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input
+                    type="text"
+                    id="username"
+                    name="username"
+                    value="<?= e($oldUsername) ?>"
+                    maxlength="50"
+                    autocomplete="username"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <div class="password-field">
                     <input
                         type="password"
                         id="password"
@@ -61,18 +58,27 @@ $loggedOutNotice = isset($_GET['logged_out']) && $_GET['logged_out'] === '1';
                         autocomplete="current-password"
                         required
                     >
+                    <button
+                        type="button"
+                        class="password-toggle"
+                        data-toggle-password="password"
+                        aria-pressed="false"
+                        aria-label="Tampilkan atau sembunyikan password"
+                    >Lihat</button>
                 </div>
+            </div>
 
-                <button type="submit" class="btn btn-primary">Masuk</button>
-            </form>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary btn-full">Masuk</button>
+            </div>
+        </form>
 
-            <?php if ($registrationAllowed): ?>
-                <p class="auth-footer">
-                    Belum punya akun?
-                    <a href="<?= e(appPath('/pages/register.php')) ?>">Daftar di sini</a>
-                </p>
-            <?php endif; ?>
-        </section>
-    </main>
-</body>
-</html>
+        <?php if ($registrationAllowed): ?>
+            <p class="auth-footer">
+                Belum punya akun?
+                <a href="<?= e(appPath('/pages/register.php')) ?>">Daftar di sini</a>
+            </p>
+        <?php endif; ?>
+    </section>
+</main>
+<?php require $viewsDir . '/layout_foot.php'; ?>
