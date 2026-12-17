@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/config/config.php';
+require_once __DIR__ . '/helpers/common.php';
+require_once __DIR__ . '/database/connection.php';
+require_once __DIR__ . '/auth/session.php';
+require_once __DIR__ . '/auth/csrf.php';
+require_once __DIR__ . '/auth/middleware.php';
+require_once __DIR__ . '/auth/auth_service.php';
+
+/**
+ * Inisialisasi aplikasi untuk web request (memuat konfigurasi dan memulai PHP session aman).
+ */
+function bootstrapApp(): array
+{
+    $config = loadAppConfig();
+    startAppSession($config);
+    return $config;
+}
