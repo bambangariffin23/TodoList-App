@@ -149,7 +149,7 @@ try {
             'csrf_token' => getCsrf($page['body']),
             'timezone' => 'Asia/Makassar',
         ]);
-        assertP2(str_contains($res['body'], 'Pengaturan zona waktu berhasil disimpan'), 'Flash sukses settings harus tampil');
+        assertP2(str_contains($res['body'], 'Pengaturan pengguna berhasil disimpan'), 'Flash sukses settings harus tampil');
         $tz = $pdo->query("SELECT timezone FROM user_settings WHERE user_id = {$uidA}")->fetchColumn();
         assertP2($tz === 'Asia/Makassar', 'Timezone Asia/Makassar harus tersimpan di MariaDB');
 

@@ -80,12 +80,49 @@ function getUserTimezone(PDO $pdo, int $userId): string
 }
 
 /**
- * Menyimpan perubahan zona waktu pengguna ke user_settings.
+ * Memvalidasi Telegram Chat ID (angka positif/negatif atau @username, maks. 64 karakter).
+ *
+ * @return array{valid: bool, chat_id: ?string, message: string}
+ */
+function validateTelegramChatId(?string $chatId): array
+{
+    if ($chatId === null) {
+        return ['valid' => true, 'chat_id' => null, 'message' => ''];
+    }
+
+    $trimmed = trim($chatId);
+    if ($trimmed === '') {
+        return ['valid' => true, 'chat_id' => null, 'message' => ''];
+    }
+
+    if (strlen($trimmed) > 64) {
+        return ['valid' => false, 'chat_id' => null, 'message' => 'Telegram Chat ID maksimal 64 karakter.'];
+    }
+
+    if (preg_match('/^(?:-?[0-9]{1,32}|@[a-zA-Z0-9_]{5,60})$/', $trimmed) !== 1) {
+        return [
+            'valid' => false,
+            'chat_id' => null,
+            'message' => 'Format Telegram Chat ID tidak valid (gunakan angka Chat ID atau @username).',
+        ];
+    }
+
+    return ['valid' => true, 'chat_id' => $trimmed, 'message' => ''];
+}
+
+/**
+ * Menyimpan pengaturan zona waktu dan integrasi Telegram pengguna ke user_settings.
  *
  * @return array{success: bool, message: string}
  */
-function updateUserTimezone(PDO $pdo, int $userId, string $timezone): array
-{
+function updateUserSettings(
+    PDO $pdo,
+    int $userId,
+    string $timezone,
+    ?string $telegramChatId,
+    bool $telegramEnabled,
+    bool $reminderEnabled = true
+): array {
     if ($userId <= 0) {
         return [
             'success' => false,
@@ -101,6 +138,22 @@ function updateUserTimezone(PDO $pdo, int $userId, string $timezone): array
         ];
     }
 
+    $chatValidation = validateTelegramChatId($telegramChatId);
+    if (!$chatValidation['valid']) {
+        return [
+            'success' => false,
+            'message' => $chatValidation['message'],
+        ];
+    }
+
+    $cleanChatId = $chatValidation['chat_id'];
+    if ($telegramEnabled && $cleanChatId === null) {
+        return [
+            'success' => false,
+            'message' => 'Telegram Chat ID wajib diisi sebelum mengaktifkan notifikasi Telegram.',
+        ];
+    }
+
     $now = nowDateTime();
 
     try {
@@ -110,20 +163,32 @@ function updateUserTimezone(PDO $pdo, int $userId, string $timezone): array
 
         if (is_array($exists)) {
             $updateStmt = $pdo->prepare(
-                'UPDATE user_settings SET timezone = :timezone, updated_at = :updated_at WHERE user_id = :user_id'
+                'UPDATE user_settings
+                 SET timezone = :timezone,
+                     telegram_chat_id = :telegram_chat_id,
+                     telegram_enabled = :telegram_enabled,
+                     reminder_enabled = :reminder_enabled,
+                     updated_at = :updated_at
+                 WHERE user_id = :user_id'
             );
             $updateStmt->execute([
                 ':timezone' => $cleanTz,
+                ':telegram_chat_id' => $cleanChatId,
+                ':telegram_enabled' => $telegramEnabled ? 1 : 0,
+                ':reminder_enabled' => $reminderEnabled ? 1 : 0,
                 ':updated_at' => $now,
                 ':user_id' => $userId,
             ]);
         } else {
             $insertStmt = $pdo->prepare(
                 'INSERT INTO user_settings (user_id, telegram_chat_id, telegram_enabled, reminder_enabled, timezone, created_at, updated_at)
-                 VALUES (:user_id, NULL, 0, 1, :timezone, :created_at, :updated_at)'
+                 VALUES (:user_id, :telegram_chat_id, :telegram_enabled, :reminder_enabled, :timezone, :created_at, :updated_at)'
             );
             $insertStmt->execute([
                 ':user_id' => $userId,
+                ':telegram_chat_id' => $cleanChatId,
+                ':telegram_enabled' => $telegramEnabled ? 1 : 0,
+                ':reminder_enabled' => $reminderEnabled ? 1 : 0,
                 ':timezone' => $cleanTz,
                 ':created_at' => $now,
                 ':updated_at' => $now,
@@ -132,13 +197,37 @@ function updateUserTimezone(PDO $pdo, int $userId, string $timezone): array
 
         return [
             'success' => true,
-            'message' => 'Pengaturan zona waktu berhasil disimpan.',
+            'message' => 'Pengaturan pengguna berhasil disimpan.',
         ];
     } catch (PDOException $e) {
-        error_log('Update user timezone error: ' . $e->getMessage());
+        error_log('Update user settings error: ' . $e->getMessage());
         return [
             'success' => false,
-            'message' => 'Gagal menyimpan pengaturan zona waktu.',
+            'message' => 'Gagal menyimpan pengaturan pengguna.',
         ];
     }
+}
+
+/**
+ * Menyimpan perubahan zona waktu pengguna ke user_settings (mempertahankan preferensi Telegram).
+ *
+ * @return array{success: bool, message: string}
+ */
+function updateUserTimezone(PDO $pdo, int $userId, string $timezone): array
+{
+    $current = getUserSettings($pdo, $userId);
+    $res = updateUserSettings(
+        $pdo,
+        $userId,
+        $timezone,
+        $current['telegram_chat_id'],
+        ((int) $current['telegram_enabled']) === 1,
+        ((int) $current['reminder_enabled']) === 1
+    );
+
+    if ($res['success']) {
+        $res['message'] = 'Pengaturan zona waktu berhasil disimpan.';
+    }
+
+    return $res;
 }

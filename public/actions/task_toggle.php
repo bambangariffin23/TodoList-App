@@ -15,6 +15,9 @@ $returnStatus = normalizeStatusFilter(isset($_POST['status']) ? (string) $_POST[
 try {
     $pdo = getPdoConnection($config);
     $result = toggleTaskStatus($pdo, $userId, $taskId);
+    if ($result['success'] && ((int) ($result['is_completed'] ?? 0)) === 1) {
+        notifyTaskActionViaTelegram($pdo, $config, $userId, $taskId, 'TASK_COMPLETED');
+    }
     setFlash($result['success'] ? 'success' : 'error', $result['message']);
 } catch (Throwable $e) {
     error_log('Task toggle action failure: ' . $e->getMessage());

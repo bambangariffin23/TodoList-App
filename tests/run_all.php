@@ -11,6 +11,7 @@ require_once __DIR__ . '/integration/DeadlineTest.php';
 require_once __DIR__ . '/integration/TaskEditTest.php';
 require_once __DIR__ . '/integration/TaskFilterTest.php';
 require_once __DIR__ . '/integration/DeadlineReminderTest.php';
+require_once __DIR__ . '/integration/TelegramTest.php';
 
 $stats = [
     'passed' => 0,
@@ -28,6 +29,7 @@ runDeadlineIntegrationTests($stats);
 runTaskEditIntegrationTests($stats);
 runTaskFilterIntegrationTests($stats);
 runDeadlineReminderIntegrationTests($stats);
+runTelegramIntegrationTests($stats);
 
 echo "\nRingkasan: {$stats['passed']} lulus, {$stats['failed']} gagal.\n";
 

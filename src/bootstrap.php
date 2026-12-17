@@ -13,6 +13,7 @@ require_once __DIR__ . '/auth/settings_service.php';
 require_once __DIR__ . '/categories/category_service.php';
 require_once __DIR__ . '/tasks/task_service.php';
 require_once __DIR__ . '/notifications/reminder_service.php';
+require_once __DIR__ . '/notifications/telegram_service.php';
 
 /**
  * Inisialisasi aplikasi untuk web request (memuat konfigurasi dan memulai PHP session aman).

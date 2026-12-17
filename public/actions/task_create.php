@@ -25,6 +25,9 @@ try {
         consumeOldInput('title');
         consumeOldInput('description');
         consumeOldInput('due_at');
+        if (isset($result['task_id'])) {
+            notifyTaskActionViaTelegram($pdo, $config, $userId, (int) $result['task_id'], 'TASK_CREATED');
+        }
         setFlash('success', $result['message']);
     } else {
         setOldInput([
