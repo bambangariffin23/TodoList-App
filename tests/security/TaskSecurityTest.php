@@ -22,6 +22,32 @@ function runTaskSecurityTests(array &$stats): void
         assertSame($payloadTitle, $tasks[0]['title'], 'Judul tersimpan apa adanya tanpa eksekusi SQL');
     }, $stats);
 
+    runTestCase('Validasi deskripsi menolak panjang melebihi kapasitas TEXT (65535 byte)', function (): void {
+        $pdo = createTestPdo();
+        $config = createTestConfig(true);
+        $userId = seedTestUser($pdo, $config, 'desc_limit');
+
+        $tooLong = str_repeat('a', 65536);
+        $res = createTask($pdo, $userId, 'Judul Valid', $tooLong);
+        assertTrue($res['success'] === false, 'Deskripsi > 65535 byte harus ditolak validasi');
+    }, $stats);
+
+    runTestCase('Penanganan error DB pada getTasksByUser melempar RuntimeException aman tanpa membocorkan SQL', function (): void {
+        $pdo = new PDO('sqlite::memory:', null, null, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        ]);
+        // Sengaja tidak membuat tabel tasks untuk memicu PDOException
+
+        $caughtSafe = false;
+        try {
+            getTasksByUser($pdo, 1);
+        } catch (RuntimeException $e) {
+            $caughtSafe = !str_contains($e->getMessage(), 'SELECT') && !str_contains($e->getMessage(), 'SQLSTATE');
+        }
+
+        assertTrue($caughtSafe, 'getTasksByUser wajib membungkus PDOException menjadi RuntimeException aman');
+    }, $stats);
+
     runTestCase('Endpoint aksi task wajib memakai requireAuth, requirePostWithCsrf, dan tidak membaca user_id dari input', function (): void {
         $actionFiles = [
             dirname(__DIR__, 2) . '/public/actions/task_create.php',

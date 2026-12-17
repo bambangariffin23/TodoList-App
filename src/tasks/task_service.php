@@ -33,6 +33,13 @@ function validateTaskInput(string $title, ?string $description = null): array
     $cleanDescription = $description !== null ? trim($description) : null;
     if ($cleanDescription === '') {
         $cleanDescription = null;
+    } elseif ($cleanDescription !== null && strlen($cleanDescription) > 65535) {
+        return [
+            'valid' => false,
+            'title' => $cleanTitle,
+            'description' => null,
+            'message' => 'Deskripsi tugas terlalu panjang (maksimal 65.535 byte).',
+        ];
     }
 
     return [
@@ -107,15 +114,20 @@ function getTasksByUser(PDO $pdo, int $userId): array
         return [];
     }
 
-    $stmt = $pdo->prepare(
-        'SELECT id, user_id, title, description, is_completed, sort_order, completed_at, created_at, updated_at
-         FROM tasks
-         WHERE user_id = :user_id
-         ORDER BY is_completed ASC, created_at DESC, id DESC'
-    );
-    $stmt->execute([':user_id' => $userId]);
+    try {
+        $stmt = $pdo->prepare(
+            'SELECT id, user_id, title, description, is_completed, sort_order, completed_at, created_at, updated_at
+             FROM tasks
+             WHERE user_id = :user_id
+             ORDER BY is_completed ASC, created_at DESC, id DESC'
+        );
+        $stmt->execute([':user_id' => $userId]);
 
-    return $stmt->fetchAll();
+        return $stmt->fetchAll();
+    } catch (PDOException $e) {
+        error_log('Get tasks error: ' . $e->getMessage());
+        throw new RuntimeException('Gagal mengambil daftar tugas.', 0, $e);
+    }
 }
 
 /**

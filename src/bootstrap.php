@@ -17,6 +17,12 @@ require_once __DIR__ . '/tasks/task_service.php';
 function bootstrapApp(): array
 {
     $config = loadAppConfig();
+
+    if (($config['app']['debug'] ?? false) === false) {
+        ini_set('display_errors', '0');
+        ini_set('display_startup_errors', '0');
+    }
+
     startAppSession($config);
     return $config;
 }

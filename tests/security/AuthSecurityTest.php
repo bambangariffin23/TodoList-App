@@ -44,4 +44,14 @@ function runAuthSecurityTests(array &$stats): void
         assertTrue(!str_contains($escaped, '<script>'), 'Tag script mentah tidak boleh muncul setelah escaping');
         assertTrue(str_contains($escaped, '&lt;script&gt;'), 'Karakter HTML harus ter-escape');
     }, $stats);
+
+    runTestCase('Login menolak password terlalu panjang (>1024 byte) dengan pesan umum', function (): void {
+        $pdo = createTestPdo();
+        $config = createTestConfig(true);
+        registerUser($pdo, $config, 'longpass_user', 'ValidPass123', 'ValidPass123');
+
+        $res = loginUser($pdo, 'longpass_user', str_repeat('x', 1025), static function (): void {});
+        assertTrue($res['success'] === false, 'Password > 1024 byte harus ditolak');
+        assertSame('Username atau password salah.', $res['message'], 'Pesan harus tetap umum');
+    }, $stats);
 }

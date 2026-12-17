@@ -179,6 +179,13 @@ function loginUser(
 
     $cleanUsername = $validation['username'];
 
+    if (strlen($password) > 1024) {
+        return [
+            'success' => false,
+            'message' => 'Username atau password salah.',
+        ];
+    }
+
     try {
         $stmt = $pdo->prepare('SELECT id, username, password_hash FROM users WHERE username = :username LIMIT 1');
         $stmt->execute([':username' => $cleanUsername]);

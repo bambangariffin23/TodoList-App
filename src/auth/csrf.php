@@ -54,14 +54,12 @@ function verifyCsrfToken(?string $token): bool
 function requirePostWithCsrf(string $fallbackRedirect): void
 {
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-        http_response_code(405);
         setFlash('error', 'Metode request tidak diizinkan.');
         redirectTo($fallbackRedirect);
     }
 
     $submittedToken = $_POST['csrf_token'] ?? null;
     if (!verifyCsrfToken(is_string($submittedToken) ? $submittedToken : null)) {
-        http_response_code(403);
         setFlash('error', 'Permintaan tidak valid atau sesi telah kedaluwarsa. Silakan coba lagi.');
         redirectTo($fallbackRedirect);
     }
