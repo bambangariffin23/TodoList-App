@@ -1,0 +1,18 @@
+# Environment & local overrides
+.env
+.env.*
+!.env.example
+config/local.php
+config/production.php
+
+# Logs & temporary files
+*.log
+/logs/
+/tmp/
+
+# Dependency & IDE/OS artifacts
+/vendor/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
