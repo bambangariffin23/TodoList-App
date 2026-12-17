@@ -8,7 +8,13 @@ declare(strict_types=1);
  * Variabel yang diharapkan:
  * - string $oldTitle
  * - string $oldDescription
+ * - string $oldDueAt (opsional)
+ * - string $userTimezone (opsional)
+ * - array<int, array<string, mixed>> $categories
  */
+$categoriesList = $categories ?? [];
+$oldDueValue = $oldDueAt ?? '';
+$tzLabel = $userTimezone ?? 'Asia/Jakarta';
 $initialTitleLen = function_exists('mb_strlen')
     ? mb_strlen($oldTitle, 'UTF-8')
     : strlen($oldTitle);
@@ -48,6 +54,32 @@ $initialTitleLen = function_exists('mb_strlen')
                 placeholder="Contoh: Kirim laporan proyek sebelum jam 5"
             >
             <small id="title-hint" class="hint">Wajib diisi, maksimal 150 karakter.</small>
+        </div>
+
+        <div class="form-row-2">
+            <div class="form-group">
+                <label for="category_id">Kategori <span class="optional-mark">(Opsional)</span></label>
+                <select id="category_id" name="category_id">
+                    <option value="">Tanpa kategori</option>
+                    <?php foreach ($categoriesList as $cat): ?>
+                        <option value="<?= e((int) $cat['id']) ?>">
+                            <?= e((string) $cat['name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="due_at">Deadline <span class="optional-mark">(Opsional)</span></label>
+                <input
+                    type="datetime-local"
+                    id="due_at"
+                    name="due_at"
+                    value="<?= e($oldDueValue) ?>"
+                    aria-describedby="due-hint"
+                >
+                <small id="due-hint" class="hint">Zona waktu: <?= e($tzLabel) ?>.</small>
+            </div>
         </div>
 
         <div class="form-group">

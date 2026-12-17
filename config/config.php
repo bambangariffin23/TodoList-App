@@ -35,6 +35,11 @@ function loadAppConfig(?string $basePath = null): array
             'lifetime' => max(300, (int) envValue('SESSION_LIFETIME', 7200)),
             'samesite' => 'Lax',
         ],
+        'telegram' => [
+            'bot_token' => trim((string) envValue('TELEGRAM_BOT_TOKEN', '')),
+            'scheduler_secret' => trim((string) envValue('SCHEDULER_SECRET', '')),
+            'max_retry_attempts' => 3,
+        ],
     ];
 
     $localConfigPath = $rootPath . '/config/local.php';

@@ -11,11 +11,22 @@ $flash = consumeFlash();
 $notice = null;
 $oldTitle = consumeOldInput('title');
 $oldDescription = consumeOldInput('description');
+$oldDueAt = consumeOldInput('due_at');
+$statusFilter = normalizeStatusFilter(isset($_GET['status']) ? (string) $_GET['status'] : 'all');
 
 $tasks = [];
+$categories = [];
+$taskStats = ['total' => 0, 'active' => 0, 'completed' => 0];
+$reminders = ['overdue' => [], 'due_today' => []];
+$userTimezone = 'Asia/Jakarta';
+
 try {
     $pdo = getPdoConnection($config);
-    $tasks = getTasksByUser($pdo, $userId);
+    $userTimezone = getUserTimezone($pdo, $userId);
+    $taskStats = getTaskStatsByUser($pdo, $userId);
+    $tasks = getTasksByUser($pdo, $userId, $statusFilter);
+    $categories = getCategoriesByUser($pdo, $userId);
+    $reminders = getInAppDeadlineReminders($pdo, $userId, $userTimezone);
 } catch (Throwable $e) {
     error_log('Dashboard task load failure: ' . $e->getMessage());
     if ($flash === null) {
@@ -35,6 +46,7 @@ require $viewsDir . '/navbar.php';
 ?>
 <main id="main-content" class="dashboard-main">
     <?php require $viewsDir . '/flash.php'; ?>
+    <?php require $viewsDir . '/deadline_banner.php'; ?>
     <?php require $viewsDir . '/task_form.php'; ?>
     <?php require $viewsDir . '/task_list.php'; ?>
 </main>

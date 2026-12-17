@@ -19,6 +19,88 @@ function nowDateTime(): string
 }
 
 /**
+ * Mengonversi input deadline pengguna (di zona waktu pengguna) menjadi DATETIME
+ * penyimpanan aplikasi (Asia/Jakarta). Input kosong menghasilkan null.
+ *
+ * @return array{valid: bool, due_at: ?string, message: string}
+ */
+function parseUserDueAt(?string $input, string $userTimezone = 'Asia/Jakarta'): array
+{
+    if ($input === null) {
+        return ['valid' => true, 'due_at' => null, 'message' => ''];
+    }
+
+    $trimmed = trim($input);
+    if ($trimmed === '') {
+        return ['valid' => true, 'due_at' => null, 'message' => ''];
+    }
+
+    $tzName = in_array($userTimezone, timezone_identifiers_list(), true)
+        ? $userTimezone
+        : 'Asia/Jakarta';
+    $userTz = new DateTimeZone($tzName);
+    $storageTz = new DateTimeZone('Asia/Jakarta');
+
+    $formats = ['Y-m-d\TH:i', 'Y-m-d\TH:i:s', 'Y-m-d H:i', 'Y-m-d H:i:s'];
+    $parsed = null;
+
+    foreach ($formats as $format) {
+        $dt = DateTimeImmutable::createFromFormat('!' . $format, $trimmed, $userTz);
+        $errors = DateTimeImmutable::getLastErrors();
+        $hasErrors = is_array($errors) && ($errors['warning_count'] > 0 || $errors['error_count'] > 0);
+        if ($dt instanceof DateTimeImmutable && !$hasErrors) {
+            $parsed = $dt;
+            break;
+        }
+    }
+
+    if ($parsed === null) {
+        return [
+            'valid' => false,
+            'due_at' => null,
+            'message' => 'Format deadline tidak valid.',
+        ];
+    }
+
+    return [
+        'valid' => true,
+        'due_at' => $parsed->setTimezone($storageTz)->format('Y-m-d H:i:s'),
+        'message' => '',
+    ];
+}
+
+/**
+ * Mengubah DATETIME penyimpanan aplikasi (Asia/Jakarta) ke zona waktu pengguna untuk tampilan.
+ */
+function formatDateTimeForUser(?string $storedDateTime, string $userTimezone = 'Asia/Jakarta', string $format = 'd M Y H:i'): string
+{
+    if ($storedDateTime === null || trim($storedDateTime) === '') {
+        return '';
+    }
+
+    $tzName = in_array($userTimezone, timezone_identifiers_list(), true)
+        ? $userTimezone
+        : 'Asia/Jakarta';
+    $storageTz = new DateTimeZone('Asia/Jakarta');
+    $userTz = new DateTimeZone($tzName);
+
+    $dt = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $storedDateTime, $storageTz);
+    if (!$dt instanceof DateTimeImmutable) {
+        return $storedDateTime;
+    }
+
+    return $dt->setTimezone($userTz)->format($format);
+}
+
+/**
+ * Memformat DATETIME penyimpanan aplikasi (Asia/Jakarta) untuk nilai input datetime-local pengguna.
+ */
+function formatDateTimeLocalInput(?string $storedDateTime, string $userTimezone = 'Asia/Jakarta'): string
+{
+    return formatDateTimeForUser($storedDateTime, $userTimezone, 'Y-m-d\TH:i');
+}
+
+/**
  * Mendeteksi apakah request saat ini berjalan melalui HTTPS (termasuk di balik reverse proxy).
  */
 function isHttpsRequest(): bool

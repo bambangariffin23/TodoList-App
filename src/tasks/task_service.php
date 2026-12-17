@@ -55,8 +55,15 @@ function validateTaskInput(string $title, ?string $description = null): array
  *
  * @return array{success: bool, task_id?: int, message: string}
  */
-function createTask(PDO $pdo, int $userId, string $title, ?string $description = null): array
-{
+function createTask(
+    PDO $pdo,
+    int $userId,
+    string $title,
+    ?string $description = null,
+    ?int $categoryId = null,
+    ?string $dueAtInput = null,
+    string $userTimezone = 'Asia/Jakarta'
+): array {
     if ($userId <= 0) {
         return [
             'success' => false,
@@ -72,17 +79,34 @@ function createTask(PDO $pdo, int $userId, string $title, ?string $description =
         ];
     }
 
+    if ($categoryId !== null && !userOwnsCategory($pdo, $userId, $categoryId)) {
+        return [
+            'success' => false,
+            'message' => 'Kategori tidak ditemukan atau tidak dapat diakses.',
+        ];
+    }
+
+    $dueValidation = parseUserDueAt($dueAtInput, $userTimezone);
+    if (!$dueValidation['valid']) {
+        return [
+            'success' => false,
+            'message' => $dueValidation['message'],
+        ];
+    }
+
     $now = nowDateTime();
 
     try {
         $stmt = $pdo->prepare(
-            'INSERT INTO tasks (user_id, title, description, is_completed, sort_order, completed_at, created_at, updated_at)
-             VALUES (:user_id, :title, :description, 0, 0, NULL, :created_at, :updated_at)'
+            'INSERT INTO tasks (user_id, category_id, title, description, is_completed, sort_order, due_at, completed_at, created_at, updated_at)
+             VALUES (:user_id, :category_id, :title, :description, 0, 0, :due_at, NULL, :created_at, :updated_at)'
         );
         $stmt->execute([
             ':user_id' => $userId,
+            ':category_id' => $categoryId,
             ':title' => $validation['title'],
             ':description' => $validation['description'],
+            ':due_at' => $dueValidation['due_at'],
             ':created_at' => $now,
             ':updated_at' => $now,
         ]);
@@ -102,24 +126,78 @@ function createTask(PDO $pdo, int $userId, string $title, ?string $description =
 }
 
 /**
- * Mengambil seluruh tugas milik pengguna tertentu:
+ * Menormalkan nilai filter status tugas agar hanya menerima nilai yang sah.
+ */
+function normalizeStatusFilter(?string $filter): string
+{
+    $value = strtolower(trim((string) ($filter ?? '')));
+    return in_array($value, ['all', 'active', 'completed'], true) ? $value : 'all';
+}
+
+/**
+ * Mengambil ringkasan jumlah tugas (total, aktif, selesai) milik pengguna.
+ *
+ * @return array{total: int, active: int, completed: int}
+ */
+function getTaskStatsByUser(PDO $pdo, int $userId): array
+{
+    if ($userId <= 0) {
+        return ['total' => 0, 'active' => 0, 'completed' => 0];
+    }
+
+    try {
+        $stmt = $pdo->prepare(
+            'SELECT
+                COUNT(*) AS total,
+                COALESCE(SUM(CASE WHEN is_completed = 0 THEN 1 ELSE 0 END), 0) AS active_count,
+                COALESCE(SUM(CASE WHEN is_completed = 1 THEN 1 ELSE 0 END), 0) AS completed_count
+             FROM tasks
+             WHERE user_id = :user_id'
+        );
+        $stmt->execute([':user_id' => $userId]);
+        $row = $stmt->fetch();
+
+        return [
+            'total' => (int) ($row['total'] ?? 0),
+            'active' => (int) ($row['active_count'] ?? 0),
+            'completed' => (int) ($row['completed_count'] ?? 0),
+        ];
+    } catch (PDOException $e) {
+        error_log('Get task stats error: ' . $e->getMessage());
+        throw new RuntimeException('Gagal mengambil statistik tugas.', 0, $e);
+    }
+}
+
+/**
+ * Mengambil tugas milik pengguna dengan opsi filter status ('all', 'active', 'completed'):
  * 1) Tugas aktif lebih dahulu (is_completed ASC)
  * 2) Tugas terbaru lebih dahulu dalam tiap kelompok (created_at DESC, id DESC)
  *
  * @return array<int, array<string, mixed>>
  */
-function getTasksByUser(PDO $pdo, int $userId): array
+function getTasksByUser(PDO $pdo, int $userId, string $statusFilter = 'all'): array
 {
     if ($userId <= 0) {
         return [];
     }
 
+    $filter = normalizeStatusFilter($statusFilter);
+    $statusClause = '';
+    if ($filter === 'active') {
+        $statusClause = ' AND t.is_completed = 0';
+    } elseif ($filter === 'completed') {
+        $statusClause = ' AND t.is_completed = 1';
+    }
+
     try {
         $stmt = $pdo->prepare(
-            'SELECT id, user_id, title, description, is_completed, sort_order, completed_at, created_at, updated_at
-             FROM tasks
-             WHERE user_id = :user_id
-             ORDER BY is_completed ASC, created_at DESC, id DESC'
+            'SELECT t.id, t.user_id, t.category_id, c.name AS category_name,
+                    t.title, t.description, t.is_completed, t.sort_order,
+                    t.due_at, t.completed_at, t.created_at, t.updated_at
+             FROM tasks t
+             LEFT JOIN categories c ON c.id = t.category_id AND c.user_id = t.user_id
+             WHERE t.user_id = :user_id' . $statusClause . '
+             ORDER BY t.is_completed ASC, t.created_at DESC, t.id DESC'
         );
         $stmt->execute([':user_id' => $userId]);
 
@@ -127,6 +205,125 @@ function getTasksByUser(PDO $pdo, int $userId): array
     } catch (PDOException $e) {
         error_log('Get tasks error: ' . $e->getMessage());
         throw new RuntimeException('Gagal mengambil daftar tugas.', 0, $e);
+    }
+}
+
+/**
+ * Mengambil satu tugas berdasarkan ID dan kepemilikan user_id.
+ *
+ * @return ?array<string, mixed>
+ */
+function getTaskByIdForUser(PDO $pdo, int $userId, int $taskId): ?array
+{
+    if ($userId <= 0 || $taskId <= 0) {
+        return null;
+    }
+
+    try {
+        $stmt = $pdo->prepare(
+            'SELECT t.id, t.user_id, t.category_id, c.name AS category_name,
+                    t.title, t.description, t.is_completed, t.sort_order,
+                    t.due_at, t.completed_at, t.created_at, t.updated_at
+             FROM tasks t
+             LEFT JOIN categories c ON c.id = t.category_id AND c.user_id = t.user_id
+             WHERE t.id = :id AND t.user_id = :user_id
+             LIMIT 1'
+        );
+        $stmt->execute([
+            ':id' => $taskId,
+            ':user_id' => $userId,
+        ]);
+
+        $row = $stmt->fetch();
+        return is_array($row) ? $row : null;
+    } catch (PDOException $e) {
+        error_log('Get task detail error: ' . $e->getMessage());
+        throw new RuntimeException('Gagal mengambil detail tugas.', 0, $e);
+    }
+}
+
+/**
+ * Memperbarui judul, deskripsi, kategori, dan deadline tugas milik pengguna.
+ *
+ * @return array{success: bool, message: string}
+ */
+function updateTask(
+    PDO $pdo,
+    int $userId,
+    int $taskId,
+    string $title,
+    ?string $description = null,
+    ?int $categoryId = null,
+    ?string $dueAtInput = null,
+    string $userTimezone = 'Asia/Jakarta'
+): array {
+    if ($userId <= 0 || $taskId <= 0) {
+        return [
+            'success' => false,
+            'message' => 'Tugas tidak ditemukan atau tidak dapat diakses.',
+        ];
+    }
+
+    $validation = validateTaskInput($title, $description);
+    if (!$validation['valid']) {
+        return [
+            'success' => false,
+            'message' => $validation['message'],
+        ];
+    }
+
+    if ($categoryId !== null && !userOwnsCategory($pdo, $userId, $categoryId)) {
+        return [
+            'success' => false,
+            'message' => 'Kategori tidak ditemukan atau tidak dapat diakses.',
+        ];
+    }
+
+    $dueValidation = parseUserDueAt($dueAtInput, $userTimezone);
+    if (!$dueValidation['valid']) {
+        return [
+            'success' => false,
+            'message' => $dueValidation['message'],
+        ];
+    }
+
+    try {
+        if (getTaskByIdForUser($pdo, $userId, $taskId) === null) {
+            return [
+                'success' => false,
+                'message' => 'Tugas tidak ditemukan atau tidak dapat diakses.',
+            ];
+        }
+
+        $stmt = $pdo->prepare(
+            'UPDATE tasks
+             SET title = :title,
+                 description = :description,
+                 category_id = :category_id,
+                 due_at = :due_at,
+                 updated_at = :updated_at
+             WHERE id = :id AND user_id = :user_id'
+        );
+        $stmt->execute([
+            ':title' => $validation['title'],
+            ':description' => $validation['description'],
+            ':category_id' => $categoryId,
+            ':due_at' => $dueValidation['due_at'],
+            ':updated_at' => nowDateTime(),
+            ':id' => $taskId,
+            ':user_id' => $userId,
+        ]);
+
+        return [
+            'success' => true,
+            'message' => 'Tugas berhasil diperbarui.',
+        ];
+    } catch (PDOException $e) {
+        error_log('Update task error: ' . $e->getMessage());
+        return [
+            'success' => false,
+            'message' => 'Gagal memperbarui tugas. Silakan coba lagi.',
+        ];
     }
 }
 

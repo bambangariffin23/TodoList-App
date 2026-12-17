@@ -10,19 +10,27 @@ requirePostWithCsrf('/pages/dashboard.php');
 
 $title = (string) ($_POST['title'] ?? '');
 $description = isset($_POST['description']) ? (string) $_POST['description'] : null;
+$rawCategoryId = $_POST['category_id'] ?? '';
+$categoryId = (is_scalar($rawCategoryId) && ctype_digit((string) $rawCategoryId) && (int) $rawCategoryId > 0)
+    ? (int) $rawCategoryId
+    : null;
+$dueAtInput = isset($_POST['due_at']) ? (string) $_POST['due_at'] : null;
 
 try {
     $pdo = getPdoConnection($config);
-    $result = createTask($pdo, $userId, $title, $description);
+    $userTimezone = getUserTimezone($pdo, $userId);
+    $result = createTask($pdo, $userId, $title, $description, $categoryId, $dueAtInput, $userTimezone);
 
     if ($result['success']) {
         consumeOldInput('title');
         consumeOldInput('description');
+        consumeOldInput('due_at');
         setFlash('success', $result['message']);
     } else {
         setOldInput([
             'title' => trim($title),
             'description' => trim((string) ($description ?? '')),
+            'due_at' => trim((string) ($dueAtInput ?? '')),
         ]);
         setFlash('error', $result['message']);
     }
@@ -31,6 +39,7 @@ try {
     setOldInput([
         'title' => trim($title),
         'description' => trim((string) ($description ?? '')),
+        'due_at' => trim((string) ($dueAtInput ?? '')),
     ]);
     setFlash('error', 'Terjadi gangguan saat menyimpan tugas. Silakan coba lagi.');
 }

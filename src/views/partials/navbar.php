@@ -18,8 +18,9 @@ declare(strict_types=1);
         </a>
 
         <nav class="topbar-nav" aria-label="Navigasi dashboard">
-            <a href="#form-tambah-tugas" class="nav-link">Tambah Tugas</a>
-            <a href="#daftar-tugas" class="nav-link">Daftar Tugas</a>
+            <a href="<?= e(appPath('/pages/dashboard.php')) ?>" class="nav-link">Dashboard</a>
+            <a href="<?= e(appPath('/pages/categories.php')) ?>" class="nav-link">Kategori</a>
+            <a href="<?= e(appPath('/pages/settings.php')) ?>" class="nav-link">Pengaturan</a>
         </nav>
 
         <div class="topbar-user">

@@ -9,7 +9,10 @@ require_once __DIR__ . '/auth/session.php';
 require_once __DIR__ . '/auth/csrf.php';
 require_once __DIR__ . '/auth/middleware.php';
 require_once __DIR__ . '/auth/auth_service.php';
+require_once __DIR__ . '/auth/settings_service.php';
+require_once __DIR__ . '/categories/category_service.php';
 require_once __DIR__ . '/tasks/task_service.php';
+require_once __DIR__ . '/notifications/reminder_service.php';
 
 /**
  * Inisialisasi aplikasi untuk web request (memuat konfigurasi dan memulai PHP session aman).

@@ -29,18 +29,84 @@ function createTestPdo(): PDO
     );
 
     $pdo->exec(
+        'CREATE TABLE categories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            name VARCHAR(80) NOT NULL,
+            created_at DATETIME NOT NULL,
+            updated_at DATETIME NOT NULL,
+            UNIQUE (user_id, name),
+            UNIQUE (user_id, id),
+            FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+        )'
+    );
+
+    $pdo->exec(
         'CREATE TABLE tasks (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
+            category_id INTEGER NULL,
             title VARCHAR(150) NOT NULL,
             description TEXT NULL,
             is_completed INTEGER NOT NULL DEFAULT 0,
             sort_order INTEGER NOT NULL DEFAULT 0,
+            due_at DATETIME NULL,
             completed_at DATETIME NULL,
             created_at DATETIME NOT NULL,
             updated_at DATETIME NOT NULL,
             UNIQUE (user_id, id),
+            FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id, category_id) REFERENCES categories (user_id, id) ON DELETE RESTRICT
+        )'
+    );
+
+    $pdo->exec(
+        'CREATE TABLE user_settings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL UNIQUE,
+            telegram_chat_id VARCHAR(64) NULL,
+            telegram_enabled INTEGER NOT NULL DEFAULT 0,
+            reminder_enabled INTEGER NOT NULL DEFAULT 1,
+            timezone VARCHAR(64) NOT NULL DEFAULT \'Asia/Jakarta\',
+            created_at DATETIME NOT NULL,
+            updated_at DATETIME NOT NULL,
             FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+        )'
+    );
+
+    $pdo->exec(
+        'CREATE TABLE notification_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            task_id INTEGER NULL,
+            channel VARCHAR(20) NOT NULL,
+            event_type VARCHAR(40) NOT NULL,
+            status VARCHAR(20) NOT NULL,
+            message TEXT NULL,
+            error_message TEXT NULL,
+            sent_at DATETIME NULL,
+            created_at DATETIME NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+            FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE SET NULL
+        )'
+    );
+
+    $pdo->exec(
+        'CREATE TABLE notification_deliveries (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            task_id INTEGER NOT NULL,
+            channel VARCHAR(20) NOT NULL,
+            event_type VARCHAR(40) NOT NULL,
+            occurrence_key VARCHAR(120) NOT NULL,
+            status VARCHAR(20) NOT NULL,
+            attempt_count INTEGER NOT NULL DEFAULT 0,
+            last_attempt_at DATETIME NULL,
+            created_at DATETIME NOT NULL,
+            updated_at DATETIME NOT NULL,
+            UNIQUE (user_id, channel, occurrence_key),
+            FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+            FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE
         )'
     );
 
@@ -73,6 +139,11 @@ function createTestConfig(bool $allowRegistration = true): array
             'name' => 'todolist_test_sess',
             'lifetime' => 3600,
             'samesite' => 'Lax',
+        ],
+        'telegram' => [
+            'bot_token' => '',
+            'scheduler_secret' => '',
+            'max_retry_attempts' => 3,
         ],
     ];
 }
