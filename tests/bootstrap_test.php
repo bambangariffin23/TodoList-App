@@ -16,6 +16,8 @@ function createTestPdo(): PDO
         PDO::ATTR_EMULATE_PREPARES => false,
     ]);
 
+    $pdo->exec('PRAGMA foreign_keys = ON');
+
     $pdo->exec(
         'CREATE TABLE users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -23,6 +25,22 @@ function createTestPdo(): PDO
             password_hash VARCHAR(255) NOT NULL,
             created_at DATETIME NOT NULL,
             updated_at DATETIME NOT NULL
+        )'
+    );
+
+    $pdo->exec(
+        'CREATE TABLE tasks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            title VARCHAR(150) NOT NULL,
+            description TEXT NULL,
+            is_completed INTEGER NOT NULL DEFAULT 0,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            completed_at DATETIME NULL,
+            created_at DATETIME NOT NULL,
+            updated_at DATETIME NOT NULL,
+            UNIQUE (user_id, id),
+            FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
         )'
     );
 
