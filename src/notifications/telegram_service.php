@@ -422,7 +422,8 @@ function runScheduledTelegramReminders(
     array $config,
     ?callable $httpSender = null,
     ?DateTimeImmutable $nowOverride = null,
-    int $maxDispatchesPerRun = 50
+    int $maxDispatchesPerRun = 50,
+    ?int $onlyUserId = null
 ): array {
     $summary = [
         'checked_users' => 0,
@@ -436,14 +437,27 @@ function runScheduledTelegramReminders(
     }
 
     try {
-        $userStmt = $pdo->query(
-            "SELECT user_id, timezone
-             FROM user_settings
-             WHERE telegram_enabled = 1
-               AND reminder_enabled = 1
-               AND telegram_chat_id IS NOT NULL
-               AND telegram_chat_id <> ''"
-        );
+        if ($onlyUserId !== null && $onlyUserId > 0) {
+            $userStmt = $pdo->prepare(
+                "SELECT user_id, timezone
+                 FROM user_settings
+                 WHERE user_id = :user_id
+                   AND telegram_enabled = 1
+                   AND reminder_enabled = 1
+                   AND telegram_chat_id IS NOT NULL
+                   AND telegram_chat_id <> ''"
+            );
+            $userStmt->execute([':user_id' => $onlyUserId]);
+        } else {
+            $userStmt = $pdo->query(
+                "SELECT user_id, timezone
+                 FROM user_settings
+                 WHERE telegram_enabled = 1
+                   AND reminder_enabled = 1
+                   AND telegram_chat_id IS NOT NULL
+                   AND telegram_chat_id <> ''"
+            );
+        }
         $enabledUsers = $userStmt->fetchAll();
     } catch (PDOException $e) {
         error_log('Scheduler fetch users error: ' . $e->getMessage());

@@ -151,7 +151,7 @@ function appPath(string $relativePath): string
 /**
  * Melakukan redirect HTTP dan menghentikan eksekusi skrip.
  */
-function redirectTo(string $relativePath, int $statusCode = 302): never
+function redirectTo(string $relativePath, int $statusCode = 302): void
 {
     header('Location: ' . appPath($relativePath), true, $statusCode);
     exit;

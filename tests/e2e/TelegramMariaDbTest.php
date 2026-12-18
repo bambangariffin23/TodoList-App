@@ -96,8 +96,8 @@ try {
             return ['ok' => true, 'error' => null];
         };
 
-        $s1 = runScheduledTelegramReminders($pdo, $config, $okSender, $now);
-        $s2 = runScheduledTelegramReminders($pdo, $config, $okSender, $now);
+        $s1 = runScheduledTelegramReminders($pdo, $config, $okSender, $now, 50, $userId);
+        $s2 = runScheduledTelegramReminders($pdo, $config, $okSender, $now, 50, $userId);
         assertTg($s1['sent'] === 1 && $s2['sent'] === 0 && $s2['skipped'] === 1, 'Scheduler MariaDB wajib idempoten');
 
         deleteTask($pdo, $userId, $tOverId);
